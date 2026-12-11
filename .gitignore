@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Modèle entraîné et données téléchargées (à regénérer)
+backend/models/
+backend/data/
+
+# Front
+node_modules/
+dist/
+
+.DS_Store

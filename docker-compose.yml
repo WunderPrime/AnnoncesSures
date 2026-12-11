@@ -1,0 +1,93 @@
+# MongoDB local en "replica set" à un seul nœud.
+# Le replica set est nécessaire pour les change streams (file de modération en temps réel).
+#
+#   docker compose up -d        -> démarre MongoDB (localhost:27017) et Neo4j (localhost:7687)
+#   docker compose down         -> arrête (les données sont conservées dans le volume)
+#   docker compose down -v      -> arrête ET efface les données
+#
+# URI à mettre dans backend/.env :
+#   MONGODB_URI=mongodb://localhost:27017/?directConnection=true
+#
+# Neo4j (seconde base NoSQL, orientée graphe) :
+#   interface web : http://localhost:7474  (utilisateur neo4j / mot de passe motdepasse123)
+#   connexion API : bolt://localhost:7687
+services:
+  mongo:
+    image: mongo:7
+    container_name: fausses-annonces-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      # Initialise le replica set au premier démarrage, puis vérifie qu'il est prêt
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+        rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: fausses-annonces-neo4j
+    environment:
+      NEO4J_AUTH: neo4j/motdepasse123
+      NEO4J_server_memory_heap_max__size: 512m
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p motdepasse123 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  # ------------------------------------------------------------------------------
+  # Projet complet dans Docker (rien d'autre à installer que Docker Desktop) :
+  #   docker compose --profile complet up -d --build
+  #   -> site : http://localhost:5173   API : http://localhost:8000/docs
+  # Sans « --profile complet », seules les deux bases démarrent (lancement manuel de l'API et du site).
+  api:
+    profiles: ["complet"]
+    build: ./backend
+    container_name: fausses-annonces-api
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      MONGODB_DB: fausses_annonces
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: motdepasse123
+      JWT_SECRET: cle-de-demonstration-a-changer-en-production
+      CORS_ORIGINS: http://localhost:5173
+      MODEL_PATH: /app/models/text_model.joblib
+    ports:
+      - "8000:8000"
+    volumes:
+      - models_data:/app/models
+    depends_on:
+      mongo:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  web:
+    profiles: ["complet"]
+    build: ./frontend
+    container_name: fausses-annonces-web
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
+  neo4j_data:
+  models_data:
