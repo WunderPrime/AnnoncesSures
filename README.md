@@ -217,5 +217,5 @@ frontend/src/
 
 ## 7. Répartition proposée
 
-- **Personne A** : modélisation, `init_db.py`, `generate_data.py`, API annonces/utilisateurs/signalements, pages publiques et vendeur, dashboard.
-- **Personne B** : `scoring.py`, modèle IA (`train_text_model.py`, `evaluate.py`), modération (API + WebSocket + pages).
+- **Badr BADAOUI** : modélisation, `init_db.py`, `generate_data.py`, API annonces/utilisateurs/signalements, pages publiques et vendeur, dashboard.
+- **Nariman CHEBIHI** : `scoring.py`, modèle IA (`train_text_model.py`, `evaluate.py`), modération (API + WebSocket + pages).
